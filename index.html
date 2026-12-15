@@ -2053,7 +2053,7 @@ function rebuild(preview){const W=normalizeWalls(P.walls,nid);if(preview!==true)
     if(!h){const c=RM.filter(t=>isT(t)&&t!==b&&inPoly(b.ip,t.poly)).sort((a,c)=>a.area-c.area);h=c[0]||null;}
     b.host=h;if(h)h.burs.push(b);});
   RM.forEach(x=>{if(x.r.usage==='bureau')return;const pts=x.poly;x.R=Object.assign({},x.r,{poly:x.poly,holes:x.holes,bb:bbox(pts)});});
-  RM.forEach(x=>{if(x.r.usage==='bureau')x.R=ownRoof(x)?Object.assign({},x.r,{poly:x.poly,holes:x.holes,bb:bbox(x.poly)}):x.host?x.host.R:Object.assign({},x.r,{toit:'plat',hs:x.r.hb,poly:x.poly,holes:x.holes});});
+  RM.forEach(x=>{if(x.r.usage==='bureau')x.R=x.host?x.host.R:Object.assign({},x.r,{toit:'plat',hs:x.r.hb,poly:x.poly,holes:x.holes});});
   buildGroups(W);}
 function roomAt(p){let best=null;RM.forEach(x=>{if(inFace(p,x)&&(!best||x.area<best.area))best=x;});return best;}
 const roomOf=o=>roomAt([o.x,o.y]);
@@ -2075,7 +2075,6 @@ const cee45=x=>Math.ceil(hMax(x.R)*0.8*10-1e-9)/10;
 const accro=x=>cee45(x); /* accrochage exactement à 4/5, jamais au-dessus */
 const SETK=['mod','nd','ak','na'];
 const setR=x=>x&&x.g?x.g.lead.r:x.r;
-function ownRoof(b){if(b.r.tp)return true;const h=b.host;return !!h&&!h.holes.some(hh=>inPoly(b.ip,hh));}
 function bureauAir(b){const R=b.R,hb=b.r.hb;return intAbove(R,b.poly,hb)-b.holes.reduce((s,h)=>s+intAbove(R,h,hb),0);}
 function bureauVol(b){const R=b.R;return intAbove(R,b.poly,0)-b.holes.reduce((s,h)=>s+intAbove(R,h,0),0);}
 function roomBase(x){const S=seuil(),R=x.R;
@@ -2526,11 +2525,7 @@ function renderInspector_(){const el=$('#insp'),T=selTarget();if(sel&&!T)sel=nul
   let o='';
   if(T.x){const x=T.x,r=x.r,c45=cee45(x),t=isT(x),U=USAGE[r.usage]||USAGE.hall;
     o=head(U.c,r.nom,U.lab)+TF('nom','Nom',r.nom)+`<div class="f"><span>C'est…</span>${SEG('usage',r.usage,Object.entries(USAGE).map(([k,v])=>[k,`<i class="dotc" style="--c:var(${v.c})"></i>`+v.lab.replace(' fermé','').replace('Local non traité','Non traité')]))}</div>`;
-    if(r.usage==='bureau'){o+=NF('hb','Hauteur du plafond du bureau',r.hb)+`<div class="f"><span>Toit au-dessus du bureau</span>${SEG('tp',r.tp?'1':'',[['','Auto (zone voisine si elle l\'entoure)'],['1','Toujours son propre toit']])}</div>`;
-      if(ownRoof(x))o+=`<div class="f"><span>Toit</span>${SEG('toit',r.toit,[['plat',ROOF_IC.plat+'Plat'],['1p',ROOF_IC['1p']+'1 pan'],['2p',ROOF_IC['2p']+'2 pans']])}</div>`+
-        `<div class="g2">${NF('hs',r.toit==='plat'?'Hauteur':'Hauteur basse',r.hs)}${r.toit==='plat'?'':NF('hf',r.toit==='2p'?'Hauteur haute (faîtage)':'Hauteur haute',r.hf)}</div>`+
-        (r.toit==='2p'?`<div class="f"><span>Sens du faîtage</span>${SEG('dir',r.dir,[['x','⟷ Horizontal'],['y','↕ Vertical']])}</div>`:'')+
-        (r.toit==='1p'?`<div class="f"><span>Côté le plus haut</span>${SEG('haut',r.haut,[['haut','↑ Haut'],['bas','↓ Bas'],['gauche','← Gauche'],['droite','→ Droite']])}</div>`:'');}
+    if(r.usage==='bureau'){o+=NF('hb','Hauteur du plafond du bureau',r.hb)+`<p class="hint">Le bureau n'a pas de toit : il est simplement dans le bâtiment. Le toit au-dessus de lui est celui de la zone voisine, inchangé.</p>`;}
     if(t){o+=`<div class="f"><span>Toit</span>${SEG('toit',r.toit,[['plat',ROOF_IC.plat+'Plat'],['1p',ROOF_IC['1p']+'1 pan'],['2p',ROOF_IC['2p']+'2 pans']])}</div>`+
       `<div class="g2">${NF('hs',r.toit==='plat'?'Hauteur':'Hauteur basse',r.hs)}${r.toit==='plat'?'':NF('hf',r.toit==='2p'?'Hauteur haute (faîtage)':'Hauteur haute',r.hf)}</div>`+
       (r.toit==='2p'?`<div class="f"><span>Sens du faîtage</span>${SEG('dir',r.dir,[['x','⟷ Horizontal'],['y','↕ Vertical']])}</div>`:'')+
