@@ -2084,11 +2084,11 @@ function bureauVol(b){return bia(b,0);}
 function bureauUnder(b){return mzOpen(b)?bia(b,0)-bia(b,mzH(b)):0;}
 function roomBase(x){const S=seuil(),R=x.R;
   let v=intAbove(R,x.poly,0)-x.holes.reduce((s,h)=>s+intAbove(R,h,0),0),se=areaAbove(R,x.poly,S)-x.holes.reduce((s,h)=>s+areaAbove(R,h,S),0);
-  let bs=0,bb=0,air=0,sx=0;x.burs.forEach(b=>{bb+=bureauVol(b);air+=bureauAir(b)+bureauUnder(b);
-    if(mzOpen(b)){sx+=b.area;se+=areaAbove(x.R,b.poly,S)-b.holes.reduce((s,h)=>s+areaAbove(x.R,h,S),0);}else bs+=b.area;});
-  return{x,s:x.area+sx,v:v+bb,bs,bv:bb-air,air,vn:v+air,se:Math.max(0,se),ndr:objs('destrat').filter(d=>roomOf(d)===x).length,nar:objs('aero').filter(d=>roomOf(d)===x).length};}
-function gStats(g){const rs=g.rooms.map(roomBase),o={g,rooms:rs,s:0,v:0,vn:0,se:0,nd:0,na:0};rs.forEach(r=>{o.s+=r.s;o.v+=r.v;o.vn+=r.vn;o.se+=r.se;o.nd+=r.ndr;o.na+=r.nar;});
-  o.R=reco(g,o.vn);o.A=recoAero(g,o.s,o.vn);return o;}
+  let bs=0,bb=0,air=0,sx=0,shx=0;x.burs.forEach(b=>{bb+=bureauVol(b);air+=bureauAir(b)+bureauUnder(b);
+    if(mzOpen(b)){sx+=b.area;se+=areaAbove(x.R,b.poly,S)-b.holes.reduce((s,h)=>s+areaAbove(x.R,h,S),0);}else{bs+=b.area;if(bureauAir(b)>1e-6)shx+=b.area;}});
+  return{x,s:x.area+sx,sh:x.area+sx+shx,v:v+bb,bs,bv:bb-air,air,vn:v+air,se:Math.max(0,se),ndr:objs('destrat').filter(d=>roomOf(d)===x).length,nar:objs('aero').filter(d=>roomOf(d)===x).length};}
+function gStats(g){const rs=g.rooms.map(roomBase),o={g,rooms:rs,s:0,sh:0,v:0,vn:0,se:0,nd:0,na:0};rs.forEach(r=>{o.s+=r.s;o.sh+=r.sh;o.v+=r.v;o.vn+=r.vn;o.se+=r.se;o.nd+=r.ndr;o.na+=r.nar;});
+  o.R=reco(g,o.vn);o.A=recoAero(g,o.sh,o.vn);return o;}
 function roomStats(x){const b=roomBase(x);if(!x.g)return Object.assign(b,{nd:b.ndr,na:b.nar,R:{n:null,ha:cee45(x),Q:0,vn:0},A:{n:0,P:0,u:AKW,auto:0}});const G=gStats(x.g);return Object.assign(b,{nd:G.nd,na:G.na,R:G.R,A:G.A,G});}
 /* Déstrats : Q = 1,5 × V sur tout le volume de calcul.
    Chaque zone : accrochage à 4/5 de la hauteur au point le plus haut de son toit (jamais remonté). Un modèle est possible si cette hauteur est dans sa plage
@@ -2145,8 +2145,8 @@ const dsModel=d=>{const k=DSI.get(d.id);return k&&k.model?k.model.m:'';};
 function recoAero(g,sf,vn){const r=g.lead.r,Pv=vn*PCV,Ps=sf*PCS,P_=Math.min(Pv,Ps),u=+r.ak>0?+r.ak:AKW,auto=P_>0?Math.max(1,Math.ceil(P_/u-1e-9)):0,forced=r.na!=='auto'&&+r.na>=0&&r.na!==''?Math.round(+r.na):null;
   return{P:P_,Pv,Ps,capped:Pv>Ps+1e-9,u,auto,n:forced!=null?forced:auto,forced:forced!=null};}
 const TR=()=>RM.filter(isT);
-function compute(){const rows=TR().map(roomBase),groups=GR.map(gStats),T={s:0,v:0,bs:0,bv:0,vn:0,air:0,se:0,n:0,nr:0,kw:0,na:0,nar:0};
-  rows.forEach(r=>{T.s+=r.s;T.v+=r.v;T.bs+=r.bs;T.bv+=r.bv;T.vn+=r.vn;T.air+=r.air;T.se+=r.se;});groups.forEach(G=>{T.nr+=G.R.n||0;T.nar+=G.A.n;});
+function compute(){const rows=TR().map(roomBase),groups=GR.map(gStats),T={s:0,sh:0,v:0,bs:0,bv:0,vn:0,air:0,se:0,n:0,nr:0,kw:0,na:0,nar:0};
+  rows.forEach(r=>{T.s+=r.s;T.sh+=r.sh;T.v+=r.v;T.bs+=r.bs;T.bv+=r.bv;T.vn+=r.vn;T.air+=r.air;T.se+=r.se;});groups.forEach(G=>{T.nr+=G.R.n||0;T.nar+=G.A.n;});
   T.n=objs('destrat').length;T.na=objs('aero').length;T.kw=objs('chauffage').reduce((a,c)=>a+(+c.kw||0),0);assignDS(groups);return STATS={rows,groups,T,S:seuil()};}
 function wallSides(w,WL){const mx=(w.a[0]+w.b[0])/2,my=(w.a[1]+w.b[1])/2,L=wlen(w)||1,nx=-(w.b[1]-w.a[1])/L,ny=(w.b[0]-w.a[0])/L;return[roomAt([mx+nx*.08,my+ny*.08]),roomAt([mx-nx*.08,my-ny*.08])];}
 function roomWalls(x){const o={ok:0,non:0,'?':0,inv:0};P.walls.forEach(w=>{const s=wallSides(w);if(s[0]!==x&&s[1]!==x)return;if(w.type==='invisible')o.inv+=wlen(w);else o[w.acc||'?']+=wlen(w);});return o;}
@@ -2732,7 +2732,7 @@ const pctPill=(se,s)=>`<span class="pill ${pctOk(se,s)?'ok':'no'}">${pctTxt(se,s
 /* ================= Puissance de chauffage (aérothermes) =================
    400 kW de chauffage pour 1 000 m² de surface à traiter (0,4 kW/m²), au prorata de la surface. */
 let heatMode='75'; /* ancien réglage 75/50 W/m³ : conservé seulement pour lire les anciens dossiers */
-function heat(t){const pv=t.vn*PCV,ps=t.s*PCS,p=Math.min(pv,ps);return{pv,ps,p,capped:pv>ps+1e-9,na:p>0?Math.ceil(p/100-1e-9):0};}
+function heat(t){const pv=t.vn*PCV,ps=(t.sh!=null?t.sh:t.s)*PCS,p=Math.min(pv,ps);return{pv,ps,p,capped:pv>ps+1e-9,na:p>0?Math.ceil(p/100-1e-9):0};}
 const aeroTxt=H=>H.na?H.na+' aérotherme'+(H.na>1?'s':'')+' de 100 kW':'';
 function heatBox(t){const H=heat(t);
   return `<div class="sec heat"><h3>Puissance de chauffage (aérothermes)</h3><div class="hgrid">
@@ -2741,9 +2741,9 @@ function heatBox(t){const H=heat(t);
     <div class="hc"><span>Plafond 400 kW / 1 000 m²</span><b>${fmt(H.ps,1)} kW</b></div>
     <div class="hc on"><span>Aérothermes (100 kW)</span><b>${H.na}</b></div>
     <div class="hc on"><span>Puissance retenue</span><b>${fmt(H.p,1)} kW</b></div></div>
-    ${(()=>{const A=aeroRows(t);return A.length?`<div class="tw"><table class="big"><thead><tr><th>Bâtiment / volume</th><th>Volume net</th><th>Surface</th><th>Puissance retenue</th><th>Aérothermes 100 kW</th></tr></thead><tbody>${A.map(a=>`<tr><td class="key">${esc(a.name)}</td><td>${fmt(a.v)} m³</td><td>${fmt(a.s)} m²</td><td>${fmt(a.p,1)} kW${a.capped?`<br><small>sans plafond : ${fmt(a.pv,1)} kW</small>`:''}</td><td class="key">${a.n}</td></tr>`).join('')}</tbody>${A.length>1?`<tfoot><tr><td>Total</td><td>${fmt(t.vn)} m³</td><td>${fmt(t.s)} m²</td><td>${fmt(H.p,1)} kW</td><td class="key">${A.reduce((s,a)=>s+a.n,0)}</td></tr></tfoot>`:''}</table></div>`:''})()}
-    <p class="note">Règle : volume net × 0,075 kW/m³ (${fmt(t.vn)} m³ → ${fmt(H.pv,1)} kW), sans dépasser 400 kW pour 1 000 m² (${fmt(t.s)} m² → ${fmt(H.ps,1)} kW). ${H.capped?`Le plafond s'applique : <b>${fmt(H.p,1)} kW retenus</b> au lieu de ${fmt(H.pv,1)} kW.`:`Le plafond ne s'applique pas : <b>${fmt(H.p,1)} kW retenus</b>.`}</p></div>`;}
-function aeroRows(t){return STATS.groups.map(G=>{const pv=G.vn*PCV,ps=G.s*PCS,p=Math.min(pv,ps);return{name:G.g.name,s:G.s,v:G.vn,p,pv,capped:pv>ps+1e-9,n:p>0?Math.ceil(p/100-1e-9):0};});}
+    ${(()=>{const A=aeroRows(t);return A.length?`<div class="tw"><table class="big"><thead><tr><th>Bâtiment / volume</th><th>Volume net</th><th>Surface pour le plafond</th><th>Puissance retenue</th><th>Aérothermes 100 kW</th></tr></thead><tbody>${A.map(a=>`<tr><td class="key">${esc(a.name)}</td><td>${fmt(a.v)} m³</td><td>${fmt(a.sh)} m²</td><td>${fmt(a.p,1)} kW${a.capped?`<br><small>sans plafond : ${fmt(a.pv,1)} kW</small>`:''}</td><td class="key">${a.n}</td></tr>`).join('')}</tbody>${A.length>1?`<tfoot><tr><td>Total</td><td>${fmt(t.vn)} m³</td><td>${fmt(t.sh)} m²</td><td>${fmt(H.p,1)} kW</td><td class="key">${A.reduce((s,a)=>s+a.n,0)}</td></tr></tfoot>`:''}</table></div>`:''})()}
+    <p class="note">Règle : volume net × 0,075 kW/m³ (${fmt(t.vn)} m³ → ${fmt(H.pv,1)} kW), sans dépasser 400 kW pour 1 000 m² (${fmt(t.sh)} m² → ${fmt(H.ps,1)} kW). Cette surface comprend le sol des bureaux dont l'air au-dessus est compté${t.sh>t.s+1e-6?` (${fmt(t.s)} m² de surface à traiter + ${fmt(t.sh-t.s)} m² de bureaux)`:''}. ${H.capped?`Le plafond s'applique : <b>${fmt(H.p,1)} kW retenus</b> au lieu de ${fmt(H.pv,1)} kW.`:`Le plafond ne s'applique pas : <b>${fmt(H.p,1)} kW retenus</b>.`}</p></div>`;}
+function aeroRows(t){return STATS.groups.map(G=>{const pv=G.vn*PCV,ps=G.sh*PCS,p=Math.min(pv,ps);return{name:G.g.name,s:G.s,sh:G.sh,v:G.vn,p,pv,capped:pv>ps+1e-9,n:p>0?Math.ceil(p/100-1e-9):0};});}
 /* ================= Récapitulatif ================= */
 const hTxt=r=>r.toit==='plat'?fmt(r.hs,2)+' m (plat)':fmt(r.hs,2)+' → '+fmt(hMax(r),2)+' m'+(r.toit==='1p'?' (1 pan)':'');
 const rName=x=>{const l=(USAGE[x.r.usage]||USAGE.hall).lab;return x.r.nom+(String(x.r.nom).toLowerCase().includes(l.toLowerCase())?'':' ('+l.toLowerCase()+')');};
