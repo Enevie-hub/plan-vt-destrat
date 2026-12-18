@@ -318,9 +318,9 @@ button.chk-i:hover{border-color:var(--brand)}
 .rail .tool .ti{width:34px;height:26px;border-radius:8px}
 .rail .tool svg{width:19px;height:19px}
 .rail h4{margin:1px 0 1px!important;font-size:.52rem!important}.rail .sep{margin:2px 4px!important}
-#coupeview{display:none;position:relative;min-height:0;background:var(--plan)}
+#coupeview{display:none;position:relative;min-height:0;background:var(--plan);overflow:auto}
 #editor[data-mode="coupe"] #coupeview{display:block}#editor[data-mode="coupe"] #stage2d,#editor[data-mode="coupe"] #three{display:none}
-#coupesvg{width:100%;height:100%;display:block}
+#coupesvg{width:100%;height:100%;display:block}#coupesvg.multi{height:auto}
 #b-cutdir{position:absolute;right:12px;bottom:12px;box-shadow:var(--shadow)}#b-cutbld{position:absolute;left:12px;bottom:12px;box-shadow:var(--shadow)}
 #editor[data-mode="coupe"] #b-dsdim,#editor[data-mode="coupe"] #b-aimant{display:none}
 .kpis{grid-template-columns:repeat(4,minmax(0,1fr))!important}@media (max-width:1100px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))!important}}@media (max-width:760px){.kpis{grid-template-columns:1fr!important}}
@@ -3056,10 +3056,9 @@ let cutDir='auto';
 /* axe de la coupe : 'v' = ligne verticale x = c (on lit les y), 'h' = ligne horizontale y = c (on lit les x) */
 /* bâtiments = groupes de zones qui se touchent ; une coupe par bâtiment (A–A, B–B…) */
 let cutSel=0;
-function buildings(){const R=RM.slice(),n=R.length,par=R.map((_,i)=>i),f=i=>par[i]===i?i:(par[i]=f(par[i])),bb=R.map(x=>bbox(x.poly)),t=.1;
-  for(let i=0;i<n;i++)for(let j=i+1;j<n;j++){const a=bb[i],b=bb[j];if(a.x0<=b.x1+t&&b.x0<=a.x1+t&&a.y0<=b.y1+t&&b.y0<=a.y1+t)par[f(i)]=f(j);}
-  const m=new Map();R.forEach((x,i)=>{const k=f(i);if(!m.has(k))m.set(k,[]);m.get(k).push(x);});
-  const out=[...m.values()].filter(rs=>rs.some(isT)).map(rs=>{const B=bbox([].concat(...rs.map(x=>x.poly)));const lead=rs.filter(isT).sort((a,b)=>b.area-a.area)[0];return{rooms:rs,B,lead,name:lead.r.nom};});
+function buildings(){/* un bâtiment = un volume de calcul (zones reliées) + les bureaux qu'il contient ; deux rectangles séparés par un mur = deux coupes */
+  const out=GR.map(g=>{const rs=[...g.rooms];RM.forEach(x=>{if(x.host&&x.host.g===g&&!rs.includes(x))rs.push(x);});
+    const B=bbox([].concat(...rs.map(x=>x.poly)));return{rooms:rs,B,lead:g.lead,name:g.lead.r.nom,g};});
   out.sort((a,b)=>a.B.x0-b.B.x0||a.B.y0-b.B.y0);out.forEach((b,i)=>b.L=String.fromCharCode(65+i));return out;}
 function cutAxis(bld){const BS=buildings();if(!BS.length)return null;if(cutSel>=BS.length)cutSel=0;const b=bld||BS[cutSel],B=b.B;
   let ax=cutDir;const lead=b.lead;
@@ -3121,8 +3120,17 @@ function coupeSVG(Q){const D=coupeData(Q.b);if(!D)return{svg:'',w:10,h:10};const
   if(ts.length>2)for(let i=0;i<ts.length-1;i++)if(ts[i+1]-ts[i]>L*.06)o+=dimH(ts[i],ts[i+1],fs*1.6,fmt(ts[i+1]-ts[i],2));
   o+=T(vb.x+fs,vb.y+fs*1.6,`Coupe ${A.L}–${A.L}${A.n>1?' · '+esc(A.name):''} · ${A.ax==='v'?'perpendiculaire à l\'axe horizontal du plan':'perpendiculaire à l\'axe vertical du plan'}`,`font-size="${fs*.9}" font-weight="600" fill="var(--ink)" ${FF}`);
   return{svg:o,vb,w:vb.w,h:vb.h};}
-function drawCoupe(){const el=$('#coupesvg');if(!el||vmode!=='coupe')return;{const BS=buildings(),bt=$('#b-cutbld');if(bt){if(cutSel>=BS.length)cutSel=0;bt.style.display=BS.length>1?'':'none';if(BS.length>1){const n=BS[(cutSel+1)%BS.length];bt.textContent=`Voir la coupe ${n.L}–${n.L} (${n.name})`;}}}const W=el.clientWidth||900,R=coupeSVG({px:W});if(!R.vb){el.innerHTML='';return;}
-  el.setAttribute('viewBox',`${R.vb.x} ${R.vb.y} ${R.vb.w} ${R.vb.h}`);el.innerHTML=R.svg;}
+function drawCoupe(){const el=$('#coupesvg');if(!el||vmode!=='coupe')return;const BS=buildings(),bt=$('#b-cutbld');if(bt)bt.style.display='none';
+  if(!BS.length){el.innerHTML='';return;}
+  const W=el.clientWidth||900;
+  el.classList.toggle('multi',BS.length>1);el.style.height='';el.style.width='';el.style.margin='';
+  if(BS.length===1){const R=coupeSVG({px:W,b:BS[0]});if(!R.vb){el.innerHTML='';return;}el.setAttribute('viewBox',`${R.vb.x} ${R.vb.y} ${R.vb.w} ${R.vb.h}`);el.innerHTML=R.svg;return;}
+  /* plusieurs bâtiments : toutes les coupes, l'une sous l'autre, à la même largeur */
+  const U=100,gap=4;let y=7,o='';const FF='font-family="Manrope,system-ui,sans-serif"';
+  BS.forEach(b=>{const R=coupeSVG({px:W,b});if(!R.vb)return;const h=U*R.vb.h/R.vb.w;
+    o+=`<text x="1" y="${y+3.4}" font-size="3" font-weight="800" fill="var(--ink)" ${FF}>Coupe ${b.L}–${b.L} · ${esc(b.name)}</text>`;y+=4.2;
+    o+=`<svg x="0" y="${y}" width="${U}" height="${h}" viewBox="${R.vb.x} ${R.vb.y} ${R.vb.w} ${R.vb.h}" preserveAspectRatio="xMidYMid meet">${R.svg}</svg>`;y+=h+gap;});
+  el.setAttribute('viewBox',`0 0 ${U} ${y}`);const Hc=(el.parentElement&&el.parentElement.clientHeight)||700,k=Math.max(W/U*.55,Math.min(W/U,Hc/y));el.style.width=Math.round(U*k)+'px';el.style.height=Math.round(y*k)+'px';el.style.margin='0 auto';el.innerHTML=o;}
 /* repère A–A sur le plan 2D */
 function cutMark(s,fs,FF){return buildings().map(b=>{const A=cutAxis(b);if(!A)return'';const e=2.2,p0=cutPt(A,A.t0-e),p1=cutPt(A,A.t1+e);
   return `<g pointer-events="none"><line x1="${p0[0]}" y1="${p0[1]}" x2="${p1[0]}" y2="${p1[1]}" stroke="var(--ink)" stroke-width="${1.6*s}" stroke-dasharray="${12*s} ${4*s} ${2*s} ${4*s}" opacity=".75"/>
